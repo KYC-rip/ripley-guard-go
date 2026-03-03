@@ -25,9 +25,12 @@ type RipleyGuardOptions struct {
 var authRegex = regexp.MustCompile(`^XMR402\s+txid="([^"]+)",\s*proof="([^"]+)"$`)
 
 // GenerateNonce creates a stateless, time-windowed nonce
-func GenerateNonce(r *http.Request, secret string, window time.Duration) string {
-	timeWindow := time.Now().Unix() / int64(window.Seconds())
-	clientIp := r.Header.Get("X-Forwarded-For")
+func GenerateNonce(r *http.Request, secret string, window time.Duration, offset int64) string {
+	timeWindow := (time.Now().Unix() / int64(window.Seconds())) + offset
+	clientIp := r.Header.Get("CF-Connecting-IP")
+	if clientIp == "" {
+		clientIp = r.Header.Get("X-Forwarded-For")
+	}
 	if clientIp == "" {
 		clientIp = r.RemoteAddr
 	}
@@ -80,7 +83,8 @@ func GuardMiddleware(options RipleyGuardOptions, next http.Handler) http.Handler
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		authHeader := r.Header.Get("Authorization")
-		expectedNonce := GenerateNonce(r, options.ServerSecret, options.ExpireWindow)
+		expectedNonce := GenerateNonce(r, options.ServerSecret, options.ExpireWindow, 0)
+		prevNonce := GenerateNonce(r, options.ServerSecret, options.ExpireWindow, -1)
 
 		// 1. Challenge: Issue XMR402 challenge if header is missing or incorrect
 		if authHeader == "" || !strings.HasPrefix(authHeader, "XMR402") {
@@ -106,6 +110,12 @@ func GuardMiddleware(options RipleyGuardOptions, next http.Handler) http.Handler
 
 		// 3. Verify: Check proof against Monero nodes
 		isValid, err := VerifyProofOnChain(options.NodeRpcUrl, options.WalletAddress, txid, proof, expectedNonce, options.AmountPiconero)
+		
+		if err == nil && !isValid {
+			// Grace period: check previous time window
+			isValid, err = VerifyProofOnChain(options.NodeRpcUrl, options.WalletAddress, txid, proof, prevNonce, options.AmountPiconero)
+		}
+
 		if err != nil || !isValid {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusForbidden)
