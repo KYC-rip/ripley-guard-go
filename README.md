@@ -8,10 +8,10 @@ Industrial-grade Monero payment gating for modern APIs. IETF-compliant, 0-conf e
 
 ## Features
 
-- **XMR402 Standard**: Native implementation of the IETF-compliant HTTP 402 flow.
+- **Instruction Binding**: Pay-per-instruction security via HMAC-SHA256 payload binding.
+- **XMR402 Standard**: Native implementation of the IETF-compliant HTTP 402 flow with `timestamp`.
 - **0-Conf Verification**: Instant resource unlocking via Monero transaction proofs.
-- **Stateless Nonces**: Cryptographically secure, time-windowed nonces for distributed environments.
-- **Monero RPC Integration**: Direct verification against your Monero node or KYC.RIP's high-availability nodes.
+- **Stateless Nonces**: Cryptographically secure, time-windowed nonces.
 
 ## Installation
 

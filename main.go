@@ -25,7 +25,7 @@ type RipleyGuardOptions struct {
 var authRegex = regexp.MustCompile(`^XMR402\s+txid="([^"]+)",\s*proof="([^"]+)"$`)
 
 // GenerateNonce creates a stateless, time-windowed nonce
-func GenerateNonce(r *http.Request, secret string, window time.Duration, offset int64) string {
+func GenerateNonce(r *http.Request, secret string, window time.Duration, offset int64, bodyHash string) string {
 	timeWindow := (time.Now().Unix() / int64(window.Seconds())) + offset
 	clientIp := r.Header.Get("CF-Connecting-IP")
 	if clientIp == "" {
@@ -35,7 +35,7 @@ func GenerateNonce(r *http.Request, secret string, window time.Duration, offset 
 		clientIp = r.RemoteAddr
 	}
 
-	rawData := fmt.Sprintf("%s:%s:%d:%s", clientIp, r.URL.Path, timeWindow, secret)
+	rawData := fmt.Sprintf("%s:%s:%s:%d:%s", clientIp, bodyHash, r.URL.Path, timeWindow, secret)
 	hash := sha256.Sum256([]byte(rawData))
 	return fmt.Sprintf("%x", hash)[:16]
 }
@@ -87,13 +87,24 @@ func GuardMiddleware(options RipleyGuardOptions, next http.Handler) http.Handler
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		authHeader := r.Header.Get("Authorization")
-		expectedNonce := GenerateNonce(r, options.ServerSecret, options.ExpireWindow, 0)
-		prevNonce := GenerateNonce(r, options.ServerSecret, options.ExpireWindow, -1)
+		timestamp := time.Now().UnixMilli()
+
+		// Instruction Binding: Hash the body
+		var bodyHash string
+		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Body != nil {
+			bodyBytes, _ := io.ReadAll(r.Body)
+			r.Body = io.NopCloser(bytes.NewBuffer(bodyBytes)) // Restore body for next handler
+			hash := sha256.Sum256(bodyBytes)
+			bodyHash = fmt.Sprintf("%x", hash)
+		}
+
+		expectedNonce := GenerateNonce(r, options.ServerSecret, options.ExpireWindow, 0, bodyHash)
+		prevNonce := GenerateNonce(r, options.ServerSecret, options.ExpireWindow, -1, bodyHash)
 
 		// 1. Challenge: Issue XMR402 challenge if header is missing or incorrect
 		if authHeader == "" || !strings.HasPrefix(authHeader, "XMR402") {
-			challenge := fmt.Sprintf(`XMR402 address="%s", amount="%d", message="%s"`, 
-				options.WalletAddress, options.AmountPiconero, expectedNonce)
+			challenge := fmt.Sprintf(`XMR402 address="%s", amount="%d", message="%s", timestamp="%d"`, 
+				options.WalletAddress, options.AmountPiconero, expectedNonce, timestamp)
 			
 			w.Header().Set("WWW-Authenticate", challenge)
 			w.Header().Set("Content-Type", "application/json")
