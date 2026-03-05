@@ -42,6 +42,10 @@ func GenerateNonce(r *http.Request, secret string, window time.Duration, offset 
 
 // VerifyProofOnChain calls the Monero RPC node to verify the tx proof
 func VerifyProofOnChain(nodeUrl, address, txid, proof, message string, expectedAmount uint64) (bool, error) {
+	if !strings.HasSuffix(nodeUrl, "/json_rpc") {
+		nodeUrl = strings.TrimSuffix(nodeUrl, "/") + "/json_rpc"
+	}
+
 	requestBody, _ := json.Marshal(map[string]interface{}{
 		"jsonrpc": "2.0",
 		"id":      "ripley-guard-go",
