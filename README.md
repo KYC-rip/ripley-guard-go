@@ -1,60 +1,47 @@
-# Ripley Guard (Go)
+# 🛡️ Ripley Guard (Go)
 
-Industrial-grade Monero payment gating for modern APIs. IETF-compliant, 0-conf enabled, and built for the sovereign internet.
+> **XMR402 v2.0**: Lightweight, stateless Monero payment gating for the Go ecosystem.
 
-## Overview
+The Go implementation of the XMR402 v2.0 protocol, designed for high-concurrency agents and microservices.
 
-`ripley-guard-go` is a high-performance HTTP middleware for Go's standard library and compatible frameworks (like Chi, Gin, or Echo). It implements the **XMR402 Protocol**, allowing you to monetize API resources with absolute privacy.
+## ⚡ Features
 
-## Features
+* **Decoupled Architecture**: `core`, `http`, and `ws` logic split for transport agnosticism.
+* **Standard Library Friendly**: Built on top of `net/http` for zero-dependency core logic.
+* **Payload Binding**: Cryptographically binds challenges to request metadata.
+* **Rolling Time Windows**: Stateless nonce validation with a configurable grace period.
 
-- **Instruction Binding**: Pay-per-instruction security via HMAC-SHA256 payload binding.
-- **XMR402 Standard**: Native implementation of the IETF-compliant HTTP 402 flow with `timestamp`.
-- **0-Conf Verification**: Instant resource unlocking via Monero transaction proofs.
-- **Stateless Nonces**: Cryptographically secure, time-windowed nonces.
+## 🚀 Usage
 
-## Installation
-
-```bash
-go get github.com/KYC-rip/ripley-guard-go
-```
-
-## Quick Start (Standard Library)
+### HTTP Middleware
 
 ```go
-package main
+import "github.com/xmr402/ripley-guard-go/guard"
 
-import (
-	"fmt"
-	"net/http"
-	"github.com/KYC-rip/ripley-guard-go/guard"
-)
+mux.Handle("/protected", guard.GuardMiddleware(options)(protectedHandler))
+```
 
-func main() {
-	options := guard.RipleyGuardOptions{
-		NodeRpcUrl:     "http://127.0.0.1:18081/json_rpc",
-		WalletAddress:  "888tNkbaB65ad3hgE9R916PP56bdz1c9v...",
-		AmountPiconero: 1000000,
-		ServerSecret:   "your-tactical-secret",
-	}
+### WebSocket Relay (P2P)
 
-	mux := http.NewServeMux()
-	
-	// Wrap your protected handler with GuardMiddleware
-	protectedHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprintf(w, `{"message": "Sovereign Content Unlocked"}`)
-	})
+```go
+import "github.com/xmr402/ripley-guard-go/guard"
 
-	mux.Handle("/api/resource", guard.Middleware(options, protectedHandler))
+// Use guard.CreateChallengeFrame and guard.VerifyProofFrame 
+// inside your WebSocket handler.
+```
 
-	http.ListenAndServe(":8080", mux)
+## ⚙️ Configuration
+
+```go
+options := guard.RipleyGuardOptions{
+    NodeRpcUrl:     "http://127.0.0.1:18081",
+    WalletAddress:  "888t...",
+    AmountPiconero: 1000,
+    ServerSecret:   "go-tactical-v2",
+    ExpireWindow:   5 * time.Minute,
 }
 ```
 
-## Protocol
-
-For a detailed protocol specification, visit [XMR402.org](https://xmr402.org).
-
 ## License
 
-MIT © [KYC.rip](https://kyc.rip)
+MIT © [XBToshi](https://x.com/xbtoshi) / [KYC.rip](https://kyc.rip)
